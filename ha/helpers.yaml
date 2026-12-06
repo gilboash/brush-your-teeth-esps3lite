@@ -1,0 +1,16 @@
+# Generated from the live Home Assistant config (sanitised).
+# Replace kid ids/names (kid1/ילד א׳ …) with the ids/names from your data/config.json,
+# and notify.mobile_app_PARENT1/2 with your phones' notify services.
+# Add to configuration.yaml (or create the same two helpers in Settings → Devices & services → Helpers).
+input_datetime:
+  brush_check_morning:
+    name: Brush check morning
+    has_date: false
+    has_time: true
+    icon: mdi:white-balance-sunny
+  brush_check_evening:
+    name: Brush check evening
+    has_date: false
+    has_time: true
+    icon: mdi:weather-night
+# Initial values used here: 08:00 and 20:30 (set them from the dashboard's הגדרות card).

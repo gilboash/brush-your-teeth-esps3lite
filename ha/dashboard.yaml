@@ -1,0 +1,330 @@
+# Generated from the live Home Assistant config (sanitised).
+# Replace kid ids/names (kid1/ילד א׳ …) with the ids/names from your data/config.json,
+# and notify.mobile_app_PARENT1/2 with your phones' notify services.
+# Dashboard "צחצוח שיניים" — url_path brush-teeth, icon mdi:toothbrush-paste.
+# Install: Settings → Dashboards → Add dashboard → open → ⋮ → Edit → Raw configuration editor → paste.
+title: צחצוח שיניים
+views:
+- title: צחצוח שיניים
+  path: home
+  icon: mdi:toothbrush-paste
+  cards:
+  - type: markdown
+    content: >-
+      # 🪥 צחצוח שיניים
+
+      {# kids discovered from binary_sensor.brushtimer_<id>_morning, labels from text.brushtimer_<id>_name #}
+      {% set ns = namespace(kids=[]) %}{% for s in states.binary_sensor if s.object_id.startswith('brushtimer_') and s.object_id.endswith('_morning') %}{% set id = s.object_id[11:-8] %}{% set nm = states('text.brushtimer_' ~ id ~ '_name') %}{% set ns.kids = ns.kids + [(nm if nm not in ['unknown','unavailable',''] else id, id)] %}{% endfor %}
+      | | בוקר | ערב | רצף | כוכבים השבוע | שבוע שעבר |
+      |---|:--:|:--:|:--:|:--:|:--:|
+      {% for nm,id in ns.kids | sort %}| **{{ nm }}** | {{ '✅' if is_state('binary_sensor.brushtimer_'~id~'_morning','on') else '⬜' }} | {{ '✅' if is_state('binary_sensor.brushtimer_'~id~'_evening','on') else '⬜' }} | {{ states('sensor.brushtimer_'~id~'_streak') }} | {{ states('sensor.brushtimer_'~id~'_stars') }} | {{ states('sensor.brushtimer_'~id~'_last_week') }} |
+      {% endfor %}
+      {% if states('sensor.brushtimer_kid1_streak') in ['unavailable','unknown'] %}> ❌ **הטיימר מנותק**
+      {% else %}> ✅ הטיימר מחובר
+      {% endif %}
+      *בוקר 04:00–11:00 · ערב 17:00–23:30 · בין לבין = כוכב בונוס (עד 3 כוכבים ביום)*
+  - type: vertical-stack
+    cards:
+    - type: markdown
+      content: '## ילד א׳'
+    - type: horizontal-stack
+      cards:
+      - type: tile
+        entity: binary_sensor.brushtimer_kid1_morning
+        name: בוקר
+        icon: mdi:white-balance-sunny
+        color: amber
+      - type: tile
+        entity: binary_sensor.brushtimer_kid1_evening
+        name: ערב
+        icon: mdi:weather-night
+        color: indigo
+    - type: horizontal-stack
+      cards:
+      - type: tile
+        entity: sensor.brushtimer_kid1_streak
+        name: רצף
+        icon: mdi:fire
+        color: deep-orange
+      - type: tile
+        entity: sensor.brushtimer_kid1_stars
+        name: כוכבים השבוע
+        icon: mdi:star
+        color: yellow
+    - type: tile
+      entity: button.brushtimer_kid1_remind
+      name: תזכורת
+      icon: mdi:bell-ring
+      color: blue
+      tap_action:
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.brushtimer_kid1_remind
+    - type: conditional
+      conditions:
+      - condition: and
+        conditions:
+        - condition: state
+          entity: image.brushtimer_kid1_snapshot
+          state_not: unknown
+        - condition: state
+          entity: image.brushtimer_kid1_snapshot
+          state_not: unavailable
+      card:
+        type: picture-entity
+        entity: image.brushtimer_kid1_snapshot
+        show_state: false
+        show_name: false
+        aspect_ratio: '4:3'
+        tap_action:
+          action: more-info
+    - type: markdown
+      content: >-
+        {% set s = states('image.brushtimer_kid1_snapshot') %}{% if s not in ['unknown','unavailable'] %}📷 עודכן לפני {{ relative_time(s | as_datetime) }}{% else %}📷 אין תמונה עדיין — תופיע אחרי הצחצוח הראשון{% endif %}
+    - type: logbook
+      title: היסטוריה — 7 ימים
+      hours_to_show: 168
+      entities:
+      - event.brushtimer_kid1_session
+  - type: vertical-stack
+    cards:
+    - type: markdown
+      content: '## ילד ב׳'
+    - type: horizontal-stack
+      cards:
+      - type: tile
+        entity: binary_sensor.brushtimer_kid2_morning
+        name: בוקר
+        icon: mdi:white-balance-sunny
+        color: amber
+      - type: tile
+        entity: binary_sensor.brushtimer_kid2_evening
+        name: ערב
+        icon: mdi:weather-night
+        color: indigo
+    - type: horizontal-stack
+      cards:
+      - type: tile
+        entity: sensor.brushtimer_kid2_streak
+        name: רצף
+        icon: mdi:fire
+        color: deep-orange
+      - type: tile
+        entity: sensor.brushtimer_kid2_stars
+        name: כוכבים השבוע
+        icon: mdi:star
+        color: yellow
+    - type: tile
+      entity: button.brushtimer_kid2_remind
+      name: תזכורת
+      icon: mdi:bell-ring
+      color: blue
+      tap_action:
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.brushtimer_kid2_remind
+    - type: conditional
+      conditions:
+      - condition: and
+        conditions:
+        - condition: state
+          entity: image.brushtimer_kid2_snapshot
+          state_not: unknown
+        - condition: state
+          entity: image.brushtimer_kid2_snapshot
+          state_not: unavailable
+      card:
+        type: picture-entity
+        entity: image.brushtimer_kid2_snapshot
+        show_state: false
+        show_name: false
+        aspect_ratio: '4:3'
+        tap_action:
+          action: more-info
+    - type: markdown
+      content: >-
+        {% set s = states('image.brushtimer_kid2_snapshot') %}{% if s not in ['unknown','unavailable'] %}📷 עודכן לפני {{ relative_time(s | as_datetime) }}{% else %}📷 אין תמונה עדיין — תופיע אחרי הצחצוח הראשון{% endif %}
+    - type: logbook
+      title: היסטוריה — 7 ימים
+      hours_to_show: 168
+      entities:
+      - event.brushtimer_kid2_session
+  - type: vertical-stack
+    cards:
+    - type: markdown
+      content: '## ילד ג׳'
+    - type: horizontal-stack
+      cards:
+      - type: tile
+        entity: binary_sensor.brushtimer_kid3_morning
+        name: בוקר
+        icon: mdi:white-balance-sunny
+        color: amber
+      - type: tile
+        entity: binary_sensor.brushtimer_kid3_evening
+        name: ערב
+        icon: mdi:weather-night
+        color: indigo
+    - type: horizontal-stack
+      cards:
+      - type: tile
+        entity: sensor.brushtimer_kid3_streak
+        name: רצף
+        icon: mdi:fire
+        color: deep-orange
+      - type: tile
+        entity: sensor.brushtimer_kid3_stars
+        name: כוכבים השבוע
+        icon: mdi:star
+        color: yellow
+    - type: tile
+      entity: button.brushtimer_kid3_remind
+      name: תזכורת
+      icon: mdi:bell-ring
+      color: blue
+      tap_action:
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.brushtimer_kid3_remind
+    - type: conditional
+      conditions:
+      - condition: and
+        conditions:
+        - condition: state
+          entity: image.brushtimer_kid3_snapshot
+          state_not: unknown
+        - condition: state
+          entity: image.brushtimer_kid3_snapshot
+          state_not: unavailable
+      card:
+        type: picture-entity
+        entity: image.brushtimer_kid3_snapshot
+        show_state: false
+        show_name: false
+        aspect_ratio: '4:3'
+        tap_action:
+          action: more-info
+    - type: markdown
+      content: >-
+        {% set s = states('image.brushtimer_kid3_snapshot') %}{% if s not in ['unknown','unavailable'] %}📷 עודכן לפני {{ relative_time(s | as_datetime) }}{% else %}📷 אין תמונה עדיין — תופיע אחרי הצחצוח הראשון{% endif %}
+    - type: logbook
+      title: היסטוריה — 7 ימים
+      hours_to_show: 168
+      entities:
+      - event.brushtimer_kid3_session
+  - type: vertical-stack
+    cards:
+    - type: entities
+      title: ניהול ילדים
+      icon: mdi:account-multiple-plus
+      entities:
+      - entity: text.brushtimer_add_kid
+        name: הוספת ילד (כתבו שם ולחצו Enter)
+      - type: section
+        label: ילד א׳
+      - entity: text.brushtimer_kid1_name
+        name: שם
+      - entity: select.brushtimer_kid1_avatar
+        name: דמות
+      - entity: select.brushtimer_kid1_color
+        name: צבע
+      - entity: number.brushtimer_kid1_brush_time
+        name: זמן צחצוח
+      - type: buttons
+        entities:
+        - entity: button.brushtimer_kid1_photo
+          name: צילום תמונה
+          icon: mdi:camera-account
+          tap_action:
+            action: perform-action
+            perform_action: button.press
+            target:
+              entity_id: button.brushtimer_kid1_photo
+        - entity: button.brushtimer_kid1_remove
+          name: הסרה
+          icon: mdi:account-remove
+          tap_action:
+            action: perform-action
+            perform_action: button.press
+            target:
+              entity_id: button.brushtimer_kid1_remove
+            confirmation:
+              text: "להסיר את ילד א׳? כל הכוכבים וההיסטוריה שלו יימחקו."
+      - type: section
+        label: ילד ב׳
+      - entity: text.brushtimer_kid2_name
+        name: שם
+      - entity: select.brushtimer_kid2_avatar
+        name: דמות
+      - entity: select.brushtimer_kid2_color
+        name: צבע
+      - entity: number.brushtimer_kid2_brush_time
+        name: זמן צחצוח
+      - type: buttons
+        entities:
+        - entity: button.brushtimer_kid2_photo
+          name: צילום תמונה
+          icon: mdi:camera-account
+          tap_action:
+            action: perform-action
+            perform_action: button.press
+            target:
+              entity_id: button.brushtimer_kid2_photo
+        - entity: button.brushtimer_kid2_remove
+          name: הסרה
+          icon: mdi:account-remove
+          tap_action:
+            action: perform-action
+            perform_action: button.press
+            target:
+              entity_id: button.brushtimer_kid2_remove
+            confirmation:
+              text: "להסיר את ילד ב׳? כל הכוכבים וההיסטוריה שלו יימחקו."
+      - type: section
+        label: ילד ג׳
+      - entity: text.brushtimer_kid3_name
+        name: שם
+      - entity: select.brushtimer_kid3_avatar
+        name: דמות
+      - entity: select.brushtimer_kid3_color
+        name: צבע
+      - entity: number.brushtimer_kid3_brush_time
+        name: זמן צחצוח
+      - type: buttons
+        entities:
+        - entity: button.brushtimer_kid3_photo
+          name: צילום תמונה
+          icon: mdi:camera-account
+          tap_action:
+            action: perform-action
+            perform_action: button.press
+            target:
+              entity_id: button.brushtimer_kid3_photo
+        - entity: button.brushtimer_kid3_remove
+          name: הסרה
+          icon: mdi:account-remove
+          tap_action:
+            action: perform-action
+            perform_action: button.press
+            target:
+              entity_id: button.brushtimer_kid3_remove
+            confirmation:
+              text: "להסיר את ילד ג׳? כל הכוכבים וההיסטוריה שלו יימחקו."
+  - type: entities
+    title: הגדרות
+    icon: mdi:cog
+    entities:
+    - entity: input_datetime.brush_check_morning
+      name: בדיקת בוקר
+    - entity: input_datetime.brush_check_evening
+      name: בדיקת ערב
+    - type: divider
+    - entity: sensor.brushtimer_battery
+      name: סוללה
+    - entity: binary_sensor.brushtimer_charging
+      name: בטעינה
+    - entity: sensor.brushtimer_wifi_signal
+      name: עוצמת Wi-Fi

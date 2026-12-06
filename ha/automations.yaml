@@ -1,0 +1,171 @@
+# Generated from the live Home Assistant config (sanitised).
+# Replace kid ids/names (kid1/ילד א׳ …) with the ids/names from your data/config.json,
+# and notify.mobile_app_PARENT1/2 with your phones' notify services.
+# Paste into automations.yaml (or create each via the UI → ⋮ → Edit in YAML).
+
+# Device housekeeping, one parent: unplugged from USB, low battery while unplugged,
+# offline for 30 min, and a confirmation when power returns.
+# binary_sensor.brushtimer_power is the "unplugged" signal: unlike `charging`, it stays on
+# when the battery is full on USB.
+- alias: Brushtimer device alerts
+  description: Unplugged, low battery while unplugged, offline 30 min, power restored.
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.brushtimer_power
+    to: 'off'
+    for: 00:02:00
+    id: unplugged
+  - trigger: numeric_state
+    entity_id: sensor.brushtimer_battery
+    below: 30
+    for: 00:01:00
+    id: battery
+  # Availability canary: any brushtimer entity works (they all go unavailable with the LWT).
+  # This is NOT about kid1 specifically.
+  - trigger: state
+    entity_id: sensor.brushtimer_kid1_streak
+    to: unavailable
+    for: 00:30:00
+    id: offline
+  # explicit `from: 'off'` so a reboot (unavailable -> on) doesn't announce itself; 30 s hold vs flapping
+  - trigger: state
+    entity_id: binary_sensor.brushtimer_power
+    from: 'off'
+    to: 'on'
+    for: 00:00:30
+    id: reconnected
+  conditions: []
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: unplugged
+      sequence:
+      - action: notify.mobile_app_PARENT1
+        data:
+          title: 🪥 טיימר צחצוח
+          message: "הטיימר מנותק מהחשמל ורץ על סוללה ({{ states('sensor.brushtimer_battery') }}%) — יחזיק בערך שעה וחצי"
+    - conditions:
+      - condition: trigger
+        id: battery
+      - condition: state
+        entity_id: binary_sensor.brushtimer_power
+        state: 'off'
+      sequence:
+      - action: notify.mobile_app_PARENT1
+        data:
+          title: 🪥 טיימר צחצוח
+          message: "סוללה חלשה ({{ states('sensor.brushtimer_battery') }}%) — הטיימר עדיין מנותק מהחשמל"
+    - conditions:
+      - condition: trigger
+        id: offline
+      sequence:
+      - action: notify.mobile_app_PARENT1
+        data:
+          title: 🪥 טיימר צחצוח
+          message: הטיימר מנותק כבר חצי שעה — ייתכן שנגמרה הסוללה או שאין חשמל
+    - conditions:
+      - condition: trigger
+        id: reconnected
+      sequence:
+      - action: notify.mobile_app_PARENT1
+        data:
+          title: 🪥 טיימר צחצוח
+          message: חובר לחשמל ✅
+  mode: queued   # several triggers can line up during a power blip; `single` would drop one
+  max: 5
+
+# At the morning / evening check times, tell BOTH parents who hasn't brushed yet (silent if everyone did).
+- alias: Brushtimer didn't brush alert
+  description: Lists kids whose morning/evening flag is still off at the check time.
+  triggers:
+  - trigger: time
+    at: input_datetime.brush_check_morning
+    id: morning
+  - trigger: time
+    at: input_datetime.brush_check_evening
+    id: evening
+  conditions: []
+  actions:
+  - variables:
+      slot: '{{ trigger.id }}'
+      slot_he: "{{ 'בבוקר' if trigger.id == 'morning' else 'בערב' }}"
+  # Kids are discovered at run time from binary_sensor.brushtimer_<id>_<slot>, so adding or
+  # removing a kid from HA needs no edit here. The label comes from text.brushtimer_<id>_name.
+  # NOTE: object_id[11:] strips the literal "brushtimer_" prefix (11 chars); change it together
+  # with the entity-id prefix. brushtimer_charging / _power don't end in _morning/_evening.
+  - variables:
+      missing: >-
+        {% set suffix = '_' ~ slot %}
+        {% set ns = namespace(m=[]) %}
+        {% for s in states.binary_sensor
+           if s.object_id.startswith('brushtimer_') and s.object_id.endswith(suffix) %}
+        {% set kid = s.object_id[11:-(suffix | length)] %}
+        {% set nm = states('text.brushtimer_' ~ kid ~ '_name') %}
+        {% set label = nm if nm not in ['unknown', 'unavailable', ''] else kid %}
+        {% if s.state == 'off' %}{% set ns.m = ns.m + [label] %}{% endif %}
+        {% endfor %}
+        {{ ns.m | sort | join(', ') }}
+  - condition: template
+    alias: someone still hasn't brushed
+    value_template: '{{ missing | trim | length > 0 }}'
+  - action: notify.mobile_app_PARENT1
+    data:
+      title: 🪥 צחצוח שיניים
+      message: 'עדיין לא צחצחו {{ slot_he }}: {{ missing }}'
+  - action: notify.mobile_app_PARENT2
+    data:
+      title: 🪥 צחצוח שיניים
+      message: 'עדיין לא צחצחו {{ slot_he }}: {{ missing }}'
+  mode: single
+
+- alias: Brushtimer weekly summary
+  description: >-
+    Sunday morning: last week's stars per kid. The device resets the weekly stars every Sunday at
+    morning_start (04:00) and keeps the finished week in sensor.brushtimer_<id>_last_week.
+    Max per week = 7 days x 3 (morning, evening, one bonus) = 21.
+  triggers:
+  - trigger: time
+    at: "09:00:00"
+  conditions:
+  - condition: time
+    weekday: [sun]
+  actions:
+  # Same run-time kid discovery as the didn't-brush alert ([11:] strips "brushtimer_").
+  - variables:
+      lines: >-
+        {% set ns = namespace(m=[]) %}
+        {% for s in states.sensor
+           if s.object_id.startswith('brushtimer_') and s.object_id.endswith('_last_week') %}
+        {% set kid = s.object_id[11:-10] %}
+        {% set streak = states('sensor.brushtimer_' ~ kid ~ '_streak') %}
+        {% set nm = states('text.brushtimer_' ~ kid ~ '_name') %}
+        {% set label = nm if nm not in ['unknown', 'unavailable', ''] else kid %}
+        {# skip kids whose values aren't known (e.g. device mid-reconnect): if all are skipped,
+           the string is empty and the condition below sends nothing #}
+        {% if s.state not in ['unknown', 'unavailable', ''] and streak not in ['unknown', 'unavailable', ''] %}
+        {% set ns.m = ns.m + [label ~ ': ' ~ s.state ~ ' ⭐ (רצף ' ~ streak ~ ')'] %}
+        {% endif %}
+        {% endfor %}
+        {{ ns.m | sort | join('\n') }}
+  - condition: template
+    value_template: '{{ lines | trim | length > 0 }}'
+  - action: notify.mobile_app_PARENT1
+    data:
+      title: 🪥 סיכום שבועי
+      message: '{{ lines }}'
+  - action: notify.mobile_app_PARENT2
+    data:
+      title: 🪥 סיכום שבועי
+      message: '{{ lines }}'
+  mode: single
+
+# Optional, not enabled at home: make the device itself remind (sound + screen).
+# - alias: Brushtimer evening reminder on device
+#   triggers: [{trigger: time, at: "20:00:00"}]
+#   actions:
+#   - repeat:
+#       for_each: [kid1, kid2, kid3]
+#       sequence:
+#       - if: "{{ is_state('binary_sensor.brushtimer_' ~ repeat.item ~ '_evening', 'off') }}"
+#         then: [{action: button.press, target: {entity_id: "button.brushtimer_{{ repeat.item }}_remind"}}]

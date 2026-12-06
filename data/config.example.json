@@ -1,0 +1,59 @@
+{
+  "kids": [
+    {
+      "id": "kid1",
+      "name": "ילד 1",
+      "say": "ילד אחד",
+      "color": "#2FA8FF",
+      "avatar": "bear"
+    },
+    {
+      "id": "kid2",
+      "name": "ילד 2",
+      "say": "ילד שתיים",
+      "color": "#44D16A",
+      "avatar": "frog"
+    },
+    {
+      "id": "kid3",
+      "name": "ילד 3",
+      "say": "ילד שלוש",
+      "color": "#FF8A2F",
+      "avatar": "owl",
+      "brush_seconds": 120
+    }
+  ],
+  "wifi": {
+    "ssid": "YOUR_WIFI",
+    "password": "YOUR_WIFI_PASSWORD"
+  },
+  "mqtt": {
+    "host": "192.168.1.10",
+    "port": 1883,
+    "user": "brushtimer",
+    "password": "YOUR_MQTT_PASSWORD",
+    "base_topic": "brushtimer"
+  },
+  "timezone": "IST-2IDT,M3.4.4/26,M10.5.0",
+  "times": {
+    "morning_start": "04:00",
+    "morning_end": "11:00",
+    "evening_start": "17:00",
+    "evening_end": "23:30"
+  },
+  "brush_seconds": 80,
+  "idle_dim_seconds": 30,
+  "done_return_seconds": 20,
+  "volume": 160,
+  "brightness": 200,
+  "brightness_dim": 12,
+  "proximity_threshold": 80,
+  "snapshot": {
+    "enabled": true,
+    "at_seconds": 35
+  },
+  "ota_password": "CHANGE_ME_LONG_RANDOM",
+  "hostname": "brushtimer",
+  "idle_off_seconds": 120,
+  "prepare_seconds": 10
+}
