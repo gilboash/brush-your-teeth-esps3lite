@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" width="900" height="330" font-family="Helvetica, Arial, sans-serif">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b7390"/></marker></defs>
+  <rect width="900" height="330" rx="18" fill="#f6f7fb"/>
+  <text x="30" y="40" font-size="20" font-weight="700" fill="#1b2033">How it fits together</text>
+  <!-- device -->
+  <rect x="40" y="100" width="190" height="130" rx="16" fill="#1b2033"/>
+  <text x="135" y="132" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">The timer</text>
+  <text x="135" y="154" font-size="12" fill="#c9d0e4" text-anchor="middle">M5Stack CoreS3 Lite</text>
+  <text x="135" y="176" font-size="12" fill="#c9d0e4" text-anchor="middle">Stars, streaks and kids</text>
+  <text x="135" y="194" font-size="12" fill="#c9d0e4" text-anchor="middle">live here</text>
+  <text x="135" y="216" font-size="12" fill="#c9d0e4" text-anchor="middle">camera · touch · speaker</text>
+  <!-- broker -->
+  <rect x="340" y="100" width="170" height="130" rx="16" fill="#7a5cff"/>
+  <text x="425" y="140" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">MQTT broker</text>
+  <text x="425" y="162" font-size="12" fill="#efeaff" text-anchor="middle">Mosquitto</text>
+  <text x="425" y="188" font-size="12" fill="#efeaff" text-anchor="middle">keeps photos and</text>
+  <text x="425" y="204" font-size="12" fill="#efeaff" text-anchor="middle">the last snapshot</text>
+  <!-- HA -->
+  <rect x="620" y="60" width="240" height="90" rx="16" fill="#2fa8ff"/>
+  <text x="740" y="94" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">Home Assistant</text>
+  <text x="740" y="118" font-size="12" fill="#fff" text-anchor="middle">history · dashboard · notifications</text>
+  <text x="740" y="134" font-size="12" fill="#fff" text-anchor="middle">add / rename kids</text>
+  <!-- web -->
+  <rect x="620" y="180" width="240" height="90" rx="16" fill="#44d16a"/>
+  <text x="740" y="214" font-size="16" font-weight="700" fill="#0f2a18" text-anchor="middle">Status page</text>
+  <text x="740" y="238" font-size="12" fill="#0f2a18" text-anchor="middle">brushtimer.local, served by the timer</text>
+  <text x="740" y="254" font-size="12" fill="#0f2a18" text-anchor="middle">home network only, read-only</text>
+  <!-- arrows -->
+  <line x1="232" y1="165" x2="338" y2="165" stroke="#6b7390" stroke-width="2.5" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text x="285" y="155" font-size="11" fill="#6b7390" text-anchor="middle">Wi-Fi</text>
+  <line x1="512" y1="150" x2="618" y2="115" stroke="#6b7390" stroke-width="2.5" marker-start="url(#a)" marker-end="url(#a)"/>
+  <path d="M135 232 V285 H740 V272" fill="none" stroke="#6b7390" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#a)"/>
+  <text x="440" y="277" font-size="11" fill="#6b7390" text-anchor="middle">straight over the home network</text>
+  <text x="40" y="316" font-size="12" fill="#6b7390">Firmware updates go over Wi-Fi too, so the timer never has to come off the shower wall.</text>
+</svg>

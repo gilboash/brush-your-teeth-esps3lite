@@ -37,6 +37,13 @@ static int g_zone = 0;
 static int g_popped = 0;
 static uint32_t g_popAt[16];
 static bool g_snapTaken = false;
+
+// Demo mode (console only, for README screenshots): sample kids and numbers, RAM only. Nothing is
+// saved, nothing goes to Home Assistant (state sync, session events and snapshots are off), and any
+// HA command or a 3 min timeout restores the real kids and stats.
+static bool g_demo = false;
+static uint32_t g_demoEnd = 0;
+static KidConfig g_demoBackup[MAX_KIDS];
 static int g_prepTick = -1;  // last countdown second that ticked
 
 // done screen
@@ -89,6 +96,7 @@ static void enter(State s) {
 }
 
 static void syncHaState(bool force) {
+  if (g_demo) return;
   for (int i = 0; i < cfg.kidCount; i++) {
     net::KidState st{stats::brushedMorning(i), stats::brushedEvening(i), stats::liveStreak(i),
                      stats::weekStars(i), stats::lastWeekStars(i)};
@@ -137,13 +145,17 @@ static void abortBrushing() {
   uint32_t e = elapsedMs();
   audio::stopMusic();
   audio::clearVoice();
-  if (e >= kMinReportMs) net::publishSession(cfg.kids[g_kid].id, e / 1000, false);
+  if (e >= kMinReportMs && !g_demo) net::publishSession(cfg.kids[g_kid].id, e / 1000, false);
   enter(State::IDLE);
 }
 
 static void finishBrushing() {
   audio::stopMusic();
   audio::clearVoice();
+  if (g_demo) {
+    enter(State::IDLE);
+    return;
+  }
   g_doneCredit = stats::recordCompleted(g_kid, &g_doneGrew);
   g_doneStreak = stats::liveStreak(g_kid);
   g_doneStars = stats::weekStars(g_kid);
@@ -178,7 +190,7 @@ static void updateBrushing() {
   uint32_t zoneMs = totalMs() / 4;
   int zone = min(3, (int)(e / zoneMs));
   int popped = min(16, (int)(e / (zoneMs / 4)));
-  if (cfg.snapshotEnabled && !g_snapTaken && !g_paused && e >= cfg.snapshotAtSec * 1000UL) {
+  if (cfg.snapshotEnabled && !g_demo && !g_snapTaken && !g_paused && e >= cfg.snapshotAtSec * 1000UL) {
     g_snapTaken = true;
     net::requestSnapshot(cfg.kids[g_kid].id);
   }
@@ -199,6 +211,45 @@ static void updateBrushing() {
 static int g_photoKid = -1;
 static bool g_photoTaken = false;
 static constexpr uint32_t kPhotoCountdownMs = 4000;
+
+static void endDemo() {
+  if (!g_demo) return;
+  g_demo = false;
+  for (int i = 0; i < cfg.kidCount; i++) cfg.kids[i] = g_demoBackup[i];
+  stats::begin();  // real numbers back from NVS
+  ui::reloadKids();
+  audio::clearVoice();
+  audio::stopMusic();
+  enter(State::IDLE);
+  Serial.println("[demo] off");
+}
+
+static void beginDemo() {
+  g_demoEnd = millis() + 180000;
+  if (g_demo) return;
+  for (int i = 0; i < cfg.kidCount; i++) g_demoBackup[i] = cfg.kids[i];
+  struct D { const char* name; const char* avatar; uint32_t color; uint16_t streak, week, last; bool morning; };
+  static const D demo[] = {{"נועה", "cat", 0xFF4FA3, 5, 9, 17, true},
+                           {"יובל", "bear", 0x2FA8FF, 12, 14, 21, true},
+                           {"אורי", "frog", 0x44D16A, 2, 4, 11, false}};
+  SlotInfo cur = currentSlot();
+  for (int i = 0; i < cfg.kidCount && i < 3; i++) {
+    cfg.kids[i].name = demo[i].name;
+    cfg.kids[i].avatar = demo[i].avatar;
+    cfg.kids[i].color = demo[i].color;
+    KidStats& s = stats::get(i);
+    s.streak = demo[i].streak;
+    s.lastSlot = cur.slot();
+    s.weekStars = demo[i].week;
+    s.lastWeekStars = demo[i].last;
+    s.week = (cur.day + 4) / 7;  // current week, so stats::roll() leaves it (and NVS) alone
+    s.morningDay = demo[i].morning ? cur.day : -1;
+    s.eveningDay = -1;
+  }
+  g_demo = true;
+  ui::reloadKids();
+  Serial.println("[demo] on");
+}
 
 // The kid list changed (HA add/remove, or console kidsreset): reload everything indexed by kid.
 static void kidsChanged() {
@@ -280,6 +331,19 @@ static void handleCommand(String c) {
     if (a >= 0 && a < cfg.kidCount) strlcpy(bc.id, cfg.kids[a].id.c_str(), sizeof bc.id);
     snprintf(bc.arg, sizeof bc.arg, "%ld", l);
     net::injectCommand(bc);
+  } else if (c == "demo on") {
+    if (g_state == State::IDLE) beginDemo();
+  } else if (c == "demo off") {
+    endDemo();
+  } else if (g_demo && sscanf(c.c_str(), "demo done %d %d", &a, &b) == 2) {  // kid, credit 0/1/2
+    g_demoEnd = millis() + 180000;
+    g_kid = constrain(a, 0, cfg.kidCount - 1);
+    g_doneStreak = stats::get(g_kid).streak;
+    g_doneStars = stats::get(g_kid).weekStars;
+    g_doneGrew = true;
+    g_doneCredit = constrain(b, 0, 2);
+    if (g_doneCredit != CREDIT_NONE) ui::startConfetti();
+    enter(State::DONE);
   } else if (c == "kids") {
     for (int i = 0; i < cfg.kidCount; i++)
       g_out->printf("KID %d id=%s name=%s avatar=%s color=%06lX brush=%us\n", i, cfg.kids[i].id.c_str(),
@@ -454,6 +518,7 @@ void loop() {
   if (g_lastInteraction > g_lastPresence) g_lastPresence = g_lastInteraction;
 
   if (net::takeNtpSynced()) clock_::onNtpSynced();
+  if (g_demo && now > g_demoEnd) endDemo();
 
   // Commands from HA. Changes that reshuffle the kid list (add/remove) or need the
   // screen (photo) wait until nobody is mid-session.
@@ -461,6 +526,7 @@ void loop() {
   static int deferredN = 0;
   net::Command cmd;
   auto handle = [&](const net::Command& c) -> bool {  // false = try again later
+    if (g_demo) endDemo();  // never let sample data reach HA / NVS
     int k = kids::indexOf(c.id);
     bool busy = g_state != State::IDLE && g_state != State::SETTINGS;
     switch (c.type) {
@@ -593,8 +659,11 @@ void loop() {
       break;
 
     case State::DONE:
-      if ((tap && now - g_stateSince > 1500) || now - g_stateSince > cfg.doneReturnSeconds * 1000UL)
-        enter(State::IDLE);
+      {
+        // enter() may have run later in this same pass than `now` was read: never underflow.
+        uint32_t el = now > g_stateSince ? now - g_stateSince : 0;
+        if ((tap && el > 1500) || el > cfg.doneReturnSeconds * 1000UL) enter(State::IDLE);
+      }
       break;
 
     case State::PHOTO: {

@@ -203,6 +203,6 @@ clients are answered (private IPv4, IPv6 link-local/ULA, or the device's own IPv
 - From any MQTT client: `mosquitto_sub -h <broker> -u brushtimer -P … -t 'brushtimer/#' -v`
 - Reminder: press the button in HA, or publish the kid id to `brushtimer/cmd/remind`
   (this makes sound on the device).
-- Device side: `tools/netctl.py` (network console, see README). `snappub <n>` publishes a test
+- Device side: `tools/netctl.py` (network console, see [technical.md](technical.md#testing-without-touching-the-kids)). `snappub <n>` publishes a test
   snapshot for kid n, and `state` shows connection and presence info. It refuses to run while
   someone is using the device.

@@ -1,119 +1,101 @@
-# Kids Toothbrush Timer — M5Stack CoreS3 Lite
+# Brush Your Teeth
 
-Brushing timer: 10 s "get ready" countdown, then 1:20 of brushing in 4 zones × 20 s (`prepare_seconds`, `brush_seconds`; brush time can be set per kid), an X to cancel, max 3 stars a day (morning, evening, bonus) counted per week, plaque monsters that pop, music, voice prompts,
-stars + streaks, and Home Assistant via MQTT discovery.
+**A small screen on the bathroom wall that gets kids to brush, and tells parents whether they did.**
 
+Kids tap their own face, get ten seconds to grab the brush, then brush four zones of the mouth while
+plaque monsters pop one by one. Finish and you get a star, a streak and some confetti. Parents get a
+dashboard and a nudge on their phone when someone forgot, without ever asking "did you brush?"
 
-**Status page:** `http://brushtimer.local/` (home network only) shows each kid's today / streak /
-this week's stars / last week / brush time, plus battery and connection. It's read-only and built from
-what the device already knows. History, snapshots and automations stay in Home Assistant.
-Requests from outside the home network (public IPv6) get a 403, and so does the network console.
-## Build / flash
+Built for one family on an **M5Stack CoreS3 Lite** (a tiny ESP32-S3 touch screen with a camera), mounted
+in the shower. The interface is in Hebrew.
 
-**Over the air (normal, once mounted):**
-```sh
-PIO=~/.platformio/penv/bin/pio
-$PIO run -e ota -t upload      # firmware over Wi-Fi to brushtimer.local
-$PIO run -e ota -t uploadfs    # data/ (config, audio, names) over Wi-Fi
-```
-Both `netctl.py` and OTA uploads refuse to run while the device is in use (not idle, or
-movement in the last 60 s), since an OTA reboots it; override with `--force` / `OTA_FORCE=1`.
-OTA password is in `secrets.ini` (and `ota_password` in data/config.json; keep them equal).
-Remote test console: TCP `brushtimer.local:2323`, first line = OTA password, then the same
-commands as over USB serial (`state`, `shot`, `tap X Y`, …).
+<p align="center"><img src="docs/img/screens.png" alt="The four main screens: idle, pick your face, get ready, brush" width="760"></p>
 
-**USB** (first flash / recovery; the port is found by the CoreS3's USB serial number):
+## What the kids get
 
-Use the PlatformIO core inside `~/.platformio/penv` (the `pio` on PATH is too old for this platform):
+- **Their own face.** One big button per kid, each with their colour and an animal, or a photo taken
+  with the timer's own camera.
+- **A game, not a chore.** The mouth is split into four zones, and a zone lights up while you brush it.
+  Every tooth hides a plaque monster that pops as time passes. A voice and a music loop guide each zone.
+- **The right amount of time for each kid.** 1:20 by default, split into four equal zones, and
+  you can give each kid their own time (one of ours brushes for two minutes).
+- **A big red X.** If somebody just tapped it to play, one tap cancels the session, and it
+  doesn't count as a brush.
+- **Wakes up when someone walks in.** It notices movement or the light being switched on, and sleeps the
+  rest of the time, so it can sit on the wall all day.
 
-```sh
-PIO=~/.platformio/penv/bin/pio
-$PIO run -t upload          # firmware
-$PIO run -t uploadfs        # data/ folder -> LittleFS (config, audio, images)
-$PIO device monitor
-```
+## Stars that can't be farmed
 
-## Configuration — `data/config.json`
-Copy `data/config.example.json` → `data/config.json` and `secrets.example.ini` → `secrets.ini`,
-then fill in Wi-Fi, MQTT, kids and an OTA password (both files are git-ignored).
+Every kid can earn up to **three stars a day**: one for the morning, one for the evening, and one bonus
+for an extra brush. After that they can brush as often as they like, and they're still praised, but the
+star turns grey and no more are added.
 
-(or `/config.json` on a microSD card; SD is used only if it has a config.json)
+Stars are counted **per week** and start over every Sunday, so nobody carries an all-time lead
+into a fight. Parents see last week's totals in a Sunday summary. The **streak** counts how many
+brushing slots in a row were done on time.
 
-| key | meaning |
-|---|---|
-| `kids[]` | `id` (ascii slug), `name`, `color` `#RRGGBB`, `avatar` = bear/bunny/cat/frog/owl |
-| `wifi`, `mqtt` | leave `ssid` empty to run fully offline |
-| `timezone` | POSIX TZ, e.g. Israel: `IST-2IDT,M3.4.4/26,M10.5.0` |
-| `times` | brushing windows: morning `morning_start`–`morning_end` (04:00–11:00), evening `evening_start`–`evening_end` (17:00–23:30). Outside them a session only earns the daily bonus star |
+<p align="center"><img src="docs/img/day-rules.svg" alt="Morning 04:00-11:00 and evening 17:00-23:30 each earn a star, plus one bonus star any time" width="760"></p>
+<p align="center"><img src="docs/img/stars.png" alt="Done screens: morning or evening star, bonus star, and the daily cap reached" width="760"></p>
 
-Device stays fully usable with no config, no assets and no network.
+## What the parents get
 
-## Assets (all optional — missing sounds fall back to beeps)
-WAV, 16-bit mono, 16–22 kHz. All are preloaded into PSRAM at boot (5 MB budget), so keep
-music loops short (~20–30 s loops ≈ 1 MB each at 22 kHz).
+Everything shows up in **Home Assistant** by itself, as one device with a handful of entities per kid:
+who brushed this morning and evening, streaks, stars, a log of every session, and the battery. The
+repo includes a ready dashboard and automations.
 
-```
-data/audio/music/*.wav            random loop while brushing; music/<kid id>.wav = that kid's track
-data/audio/voice/start.wav        "Let's brush! Top left first"
-data/audio/voice/zone_1..4.wav    played when entering each zone ("Now the top right!")
-data/audio/voice/done.wav
-data/audio/voice/remind.wav       HA reminder
-data/audio/voice/kidname_<id>.wav
-data/audio/sfx/chime|pop|fanfare|tap.wav
-data/img/<id>.png                 avatar override (drawn into 128×128)
-data/img/<id>_name.png            pre-rendered name (e.g. Hebrew), ≤160×40
-```
-Convert with: `ffmpeg -i in.mp3 -ac 1 -ar 22050 -sample_fmt s16 out.wav`
+<p align="center"><img src="docs/img/wall-dashboard.jpg" alt="A tablet on the wall showing the Home Assistant dashboard" width="640"><br>
+<sub>A spare tablet on the wall running the dashboard. Faces and names are blurred for this photo.</sub></p>
 
-## Hebrew text, voice and sounds — `tools/gen_assets.py`
-The device can't shape RTL text, so all Hebrew is rendered on the Mac (SF Hebrew Rounded):
-fixed UI labels are compiled into `src/he_labels.h`, kid names go to `data/img/<id>_name.a8`.
-The same script makes Hebrew placeholder voice lines (macOS voice *Carmit*; optional `"say"`
-field per kid with nikud for pronunciation), a music loop and SFX. After changing kids/names:
+- **Notifications.** "Didn't brush this morning / this evening" at times you choose, to both parents,
+  listing exactly who is missing. Alerts for a low battery or an unplugged device. A weekly star summary
+  on Sunday.
+- **A photo during brushing.** Partway through a session the camera takes one picture so a parent can see
+  it was real. It goes only to your own Home Assistant, and you can turn it off.
+- **Manage kids from the dashboard.** Add or remove a kid, rename them, pick their animal and colour, or take
+  their profile photo with the timer's camera, all without touching any code.
+- **Remind button.** Press it in Home Assistant and the timer says the kid's name and asks them to come
+  and brush.
 
-```sh
-python3 tools/gen_assets.py && ~/.platformio/penv/bin/pio run -t uploadfs   # + `run -t upload` if labels changed
-```
-To use a parent's real recordings, drop WAVs with the same names into `data/audio/voice/`.
+### A simple page, even without Home Assistant
 
-## Testing without touching the device — `tools/devctl.py`
-Serial commands: `tap X Y`, `hold`, `wave`, `skip SECONDS`, `now` (sync clock from the Mac),
-`vol N`, `remind K`, `state`, `stats`, `resetstats`, `shot FILE.png` (screenshot),
-`snap` (camera JPEG over serial), `snappub K` (camera snapshot → MQTT for kid K).
-```sh
-python3 tools/devctl.py now state "tap 160 120" shot idle.png
-```
-(Opening the port resets the board on macOS; the tool waits for boot.)
+The timer also serves its own page at **`http://brushtimer.local`** on your home network: today's
+brushing, streaks, this week's and last week's stars, brush times, battery and connection. It only shows
+what the timer knows and can't change anything. Home Assistant keeps the history, the photos and the
+notifications.
 
-## Using it
-- **Idle**: clock + each kid's ☀/🌙 status and streak. Movement (camera), lights switching on, or a
-  hand near the screen wakes it; it dims after 30 s and turns the backlight off after 2 min
-  without movement (`idle_dim_seconds`, `idle_off_seconds`). Tap → pick kid.
-- **Get ready / Brushing**: the red **X** (top-right) cancels right away (so does holding 1.5 s). Elsewhere: tap =
-  start now (get ready) or pause/resume (brushing). Pause > 3 min aborts.
-- **Done**: star (this week's count), confetti, streak. Bonus star / grey "enough stars today" past the daily
-  cap of 3. Back to idle after 20 s or tap.
-- **Settings**: hold 1.5 s on idle → status (Wi-Fi/MQTT/IP/prox/battery), volume, test.
+<p align="center"><img src="docs/img/web-status.png" alt="The timer's own status page" width="760"></p>
 
-Streak = consecutive brushing slots (morning, evening, morning…) without a miss.
+## Built to live on a wall
 
-## Home Assistant (MQTT discovery)
-Full details — broker/account setup, every topic, all entities, dashboard and notifications —
-are in **[docs/home-assistant.md](docs/home-assistant.md)**; ready-to-paste YAML is in [`ha/`](ha/).
-Kids can be added, removed, renamed and given an icon, colour or camera photo from HA.
-⚠ A kid added from HA is tracked by the notifications automatically, but the dashboard needs a
-column added by hand (Lovelace can't template cards).
+- **Updates over Wi-Fi.** Once it's mounted you never take it down: new firmware goes over the air, and
+  it refuses to update while someone is using it.
+- **Runs on mains power, survives without.** The small battery is a backup that lasts about an hour and a
+  half; on battery it dims and sleeps to stretch that, and Home Assistant warns you when it's unplugged.
+- **Quiet when it should be.** A hard mute, and it never makes a sound on its own, only when a kid starts
+  a session or when you press the remind button.
+- **Private by design.** Stars, streaks and the kid list live on the device itself. The status page and the
+  network console only answer devices on your home network.
 
-Per kid: `binary_sensor` brushed morning/evening, `sensor` streak & stars,
-`event` brushing (`completed` / `aborted`, with `duration`), `button` remind.
-`image` snapshot: the camera takes one JPEG `snapshot.at_seconds` (default 45 s) into each
-session and publishes it retained to `brushtimer/<id>/snapshot` (set `"snapshot": {"enabled": false}` to turn off).
-Entity ids are fixed: `binary_sensor.brushtimer_<id>_morning`, `sensor.brushtimer_<id>_streak`,
-`image.brushtimer_<id>_snapshot`, etc.
-Reminder from an automation: publish the kid id (or empty for everyone) to `brushtimer/cmd/remind`.
-Wi-Fi/MQTT run in their own task on core 0; events are queued while offline.
+<p align="center"><img src="docs/img/architecture.svg" alt="The timer talks to an MQTT broker, which feeds Home Assistant. The status page is served by the timer itself." width="760"></p>
 
-## Code map
-`main.cpp` state machine · `ui.cpp` rendering · `audio.cpp` speaker/voice queue ·
-`stats.cpp` clock, slots, streaks (NVS) · `net.cpp` Wi-Fi/MQTT task · `proximity.cpp` LTR-553 wave ·
-`config.cpp` JSON config + SD/LittleFS
+## Make one
+
+You need an M5Stack CoreS3 Lite, a USB-C cable, and (for the parent features) a Home Assistant with an MQTT
+broker. A rough path:
+
+1. Copy `data/config.example.json` to `data/config.json` and fill in your kids, Wi-Fi and broker.
+2. Install [PlatformIO](https://platformio.org/) and flash over USB (the first time only).
+3. Generate the Hebrew voice and sound assets, upload them, and mount it on the wall.
+4. Paste `ha/dashboard.yaml` and `ha/automations.yaml` into Home Assistant.
+
+Full steps are in **[docs/technical.md](docs/technical.md)** (build, config, assets, testing, code map) and
+**[docs/home-assistant.md](docs/home-assistant.md)** (broker setup, every entity, dashboard, automations).
+
+## Good to know
+
+- It's a family project, tuned for one household: the interface and voice are Hebrew, and the
+  voice lines are macOS text-to-speech (you can drop in your own recordings).
+- On Home Assistant, a kid added from the dashboard is picked up by the notifications on its own, but you
+  have to add that kid's column to the dashboard by hand.
+- The Mosquitto setup described in the docs has no per-topic access rules, so anyone with a broker account
+  can read the snapshots. The docs flag this and suggest adding an access-control file.

@@ -15,7 +15,7 @@
 
 namespace net {
 
-static constexpr const char* kFwVersion = "2026.12.06f";
+static constexpr const char* kFwVersion = "2026.12.06h";
 
 // ---------------------------------------------------------------- queues / shared
 enum MsgType : uint8_t { MSG_STATE, MSG_SESSION, MSG_SNAPSHOT, MSG_DEVICE, MSG_AVATAR };
